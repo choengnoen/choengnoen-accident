@@ -32,6 +32,7 @@
 <!-- ฐานข้อมูลกลาง (สายทาง / ราคาประเมินทรัพย์สินแยกปีงบ) จาก CN-Hub — ถ้าโหลดไม่ได้ ระบบใช้ข้อมูลเดิมในโปรเจกต์นี้แทน -->
 <script src="https://choengnoen.github.io/choengnoen-Hub/master-client.js"></script>
 <script src="firebase-layer.js"></script>
+<script src="time-input.js?v=20261208"></script>
 <script src="drafts.js"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Kanit:wght@600;700&family=Sarabun:wght@400;500;600;700&display=swap');
@@ -1297,7 +1298,7 @@ tr.route-editable:hover td{background:var(--amber-glow)}
         </div>
         <div class="field c2">
           <label>เวลา</label>
-          <input type="time" id="f_time">
+          <input type="text" id="f_time" data-time24>
         </div>
       </div>
       </div>
@@ -4085,8 +4086,7 @@ function loadRecordIntoForm(rec){
   document.getElementById('f_dateIncident').value = rec.dateIncident || '';
   // ข้อมูลเก่าเป็นข้อความอิสระ (เช่น "14.30 น.") — แปลงเป็น HH:MM ให้ช่องเลือกเวลาแสดงได้
   (function () {
-    const m = String(rec.time || '').match(/(\d{1,2})\s*[:.]\s*(\d{2})/);
-    document.getElementById('f_time').value = m && +m[1] < 24 && +m[2] < 60 ? m[1].padStart(2, '0') + ':' + m[2] : '';
+  TIME24.set(document.getElementById('f_time'), rec.time || '');
   })();
   ensureHighwayOption(rec.highway); // เคสบนสายทางที่โอนแล้ว ต้องมีตัวเลือกนี้ชั่วคราวตอนแก้ไข
   document.getElementById('f_highway').value = rec.highway || '';
@@ -4253,6 +4253,7 @@ async function saveFormRun(){
   if (!dateIncident) { showToast('กรุณากรอกวันที่เกิดเหตุ'); return; }
   if (!highway) { showToast('กรุณาเลือกทางหลวง (ทล.)'); return; }
   if (km === null) { showToast('กรุณากรอก กม. ให้ถูกรูปแบบ เช่น 225+500'); return; }
+  if (!TIME24.ok(document.getElementById('f_time'))) { showToast('เวลาไม่ถูกต้อง เช่น 00.30'); document.getElementById('f_time').focus(); return; }
   if (!recorderName) {
     openRecorderModal(() => saveForm());
     return;
@@ -4278,7 +4279,7 @@ async function saveFormRun(){
     id: editingId || uid(),
     fiscalYear, dateIncident,
     dateFound: '',   // เลิกใช้ "วันที่ตรวจพบ" แล้ว — บันทึกครั้งใดก็ล้างค่าเดิมของเคสนั้นทิ้ง
-    time: document.getElementById('f_time').value.trim(),
+    time: TIME24.store(document.getElementById('f_time').value, ':'),
     highway, section: document.getElementById('f_section').value,
     km, side: document.getElementById('f_side').value,
     location: document.getElementById('f_location').value.trim(),
@@ -5383,7 +5384,7 @@ function openCaseDetailModal(id){
             <div>
               <div class="cd-card"><div class="cd-sec">ข้อมูลอุบัติเหตุ</div>
                 <dl class="cd-dl">
-                  <dt>วันเวลาเกิดเหตุ</dt><dd>${cdVal(rec.dateIncident ? formatThaiDateFull(rec.dateIncident) + (rec.time ? ' เวลา ' + String(rec.time).replace(/\s*น\.?$/, '') + ' น.' : '') : '')}</dd>
+                  <dt>วันเวลาเกิดเหตุ</dt><dd>${cdVal(rec.dateIncident ? formatThaiDateFull(rec.dateIncident) + (rec.time ? ' เวลา ' + TIME24.show(rec.time).replace(/\s*น\.?$/, '') + ' น.' : '') : '')}</dd>
                   <dt>สภ.</dt><dd>${cdVal(rec.policeStation)}</dd>
                   <dt>พื้นที่</dt><dd>${cdVal(zoneAreaText(rec))}</dd>                </dl></div>
               <div class="cd-card"><div class="cd-sec">${others.length ? 'ผู้ละเมิดหลัก' : 'ผู้ละเมิด'}</div>
@@ -6155,7 +6156,7 @@ function buildCasesSheet(wb, rows, seqMap){
     ['เลขที่เคส', 0, 11, 'text', r => (r.fiscalYear || '') + '-' + (seqMap[r.id] || '')],
     ['ปีงบ', 0, 7, 'year', r => Number(r.fiscalYear) || null],
     ['วันที่เกิดเหตุ', 0, 13, 'date', r => xlDate(r.dateIncident)],
-    ['เวลา', 0, 8, 'text', r => r.time || ''],
+    ['เวลา', 0, 8, 'text', r => TIME24.show(r.time || '')],
     ['ทล.', 0, 7, 'text', r => String(r.highway || '')],
     ['ตอน', 0, 24, 'text', r => r.section || ''],
     ['กม.', 0, 10, 'text', r => formatKm(r.km)],
