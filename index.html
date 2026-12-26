@@ -1224,7 +1224,7 @@ tr.route-editable:hover td{background:var(--amber-glow)}
 .snap-stamp{padding:8px 16px 10px;background:#fff;border-top:1px solid var(--line);font-size:11.5px;color:var(--ink-mute);text-align:center}
 </style>
 <script src="emoji-img.js" defer></script>
-<script src="modal-standard.js" defer></script><script src="req-star.js" defer></script><script src="name-title.js?v=20261226b" defer></script>
+<script src="modal-standard.js" defer></script><script src="req-star.js" defer></script><script src="name-title.js?v=20261226b" defer></script><script src="print-picker.js?v=20261226" defer></script>
 </head>
 <body>
 <div class="page-loading-overlay" id="pageLoadingOverlay">
@@ -5959,7 +5959,65 @@ function closeExportMenu(){
   const m = document.getElementById('exportMenu');
   if (m) { m.style.display = 'none'; m.innerHTML = ''; }
 }
+/* ============ เลือกข้อมูลที่จะพิมพ์ (หน้าต่างอยู่ใน print-picker.js) ============ */
+function openPrintPicker(){
+  if (!records.length) { showToast('ไม่มีเคสให้พิมพ์'); return; }
+  const seqMap = computeSeqMap(), D = s => s ? formatThaiDate(s) : '';
+  const scopes = [{ k: 'all', label: 'ทั้งหมด', n: records.length }];
+  if (hasListFilters()) scopes.unshift({ k: 'filtered', label: 'ตามตัวกรอง', n: getListRecords('filtered').length, desc: describeListFilters().join(' · ') });
+  PrintPicker.open({
+    sys: 'accident', unit: 'เคส', scopes,
+    title: 'รายงานอุบัติเหตุ หมวดทางหลวงเชิงเนิน',
+    foot: 'ข้อมูลจากระบบงานอุบัติเหตุ หมวดทางหลวงเชิงเนิน — ราคาประเมินรวมค่าวัสดุและค่าดำเนินการ',
+    fileName: () => 'รายงานอุบัติเหตุ_' + new Date().toLocaleDateString('sv-SE'),
+    rows: k => getListRecords(k).slice().sort((a, b) => (b.dateIncident || '').localeCompare(a.dateIncident || '')),
+    no: r => (r.fiscalYear || '') + '-' + (seqMap[r.id] || ''),
+    legacy: k => runExport('pdf', k),
+    tiles: rows => { const s = summarizeRows(rows); return [[s.total.toLocaleString('th-TH'), 'เคสทั้งหมด'], [formatMoney(s.value), 'มูลค่าความเสียหาย (บาท)'], [s.closed.toLocaleString('th-TH'), 'ยุติเรื่องแล้ว'], [s.open.toLocaleString('th-TH'), 'ยังไม่ยุติเรื่อง'], [s.insUnrep.toLocaleString('th-TH'), 'มีประกัน รอจัดซ่อม']]; },
+    items: r => { const m = caseMoney(r); return {
+      rows: (r.items || []).map(it => { const p = itemPriceInfo(it); return [it.name, p.hasQty ? p.qtyNum.toLocaleString('th-TH', { maximumFractionDigits: 3 }) : it.qty, it.unit, p.unitPrice, p.lineTotal]; }),
+      sums: [['รวมค่าวัสดุ', m.materials], [r.costMethod === 'laborMachine' ? 'ค่าแรง + ค่าเครื่องจักร' : 'ค่าดำเนินการ', m.operation], ['รวมราคาประเมิน', m.total]] }; },
+    groups: [
+      { name: 'เหตุการณ์และสถานที่', fields: [
+        { k: 'date', label: 'วันที่เกิดเหตุ', w: 19, t: 1, hd: 1, a: 'c', get: r => D(r.dateIncident) },
+        { k: 'time', label: 'เวลา', w: 13, hd: 1, a: 'c', pre: 'เวลา ', get: r => TIME24.show(r.time || '') },
+        { k: 'hw', label: 'ทล.', w: 12, t: 1, hd: 1, a: 'c', pre: 'ทล.', get: r => r.highway },
+        { k: 'section', label: 'ตอน', w: 28, t: 1, hd: 1, get: r => r.section },
+        { k: 'km', label: 'กม.', w: 17, t: 1, hd: 1, a: 'c', pre: 'กม.', get: r => formatKm(r.km) },
+        { k: 'side', label: 'ด้าน', w: 16, hd: 1, get: r => r.side },
+        { k: 'location', label: 'บริเวณ', w: 30, get: r => r.location },
+        { k: 'police', label: 'สภ.', w: 22, get: r => r.policeStation },
+        { k: 'area', label: 'พื้นที่', w: 36, get: r => zoneAreaText(r) } ] },
+      { name: 'ผู้ละเมิดและรถ', fields: [
+        { k: 'driver', label: 'ผู้ละเมิด', w: 34, t: 1, get: r => r.driverName },
+        { k: 'age', label: 'อายุ', w: 9, a: 'c', get: r => r.driverAge },
+        { k: 'phone', label: 'เบอร์โทร', w: 23, a: 'c', get: r => r.driverPhone },
+        { k: 'vtype', label: 'ประเภทรถ', w: 22, get: r => r.vehicleType },
+        { k: 'brand', label: 'ยี่ห้อ / สี', w: 24, get: r => r.vehicleBrand },
+        { k: 'plate', label: 'ทะเบียนรถ', w: 26, t: 1, get: r => plateText(r) },
+        { k: 'others', label: 'คู่กรณีร่วม', w: 48, full: 1, get: (r, sel) => (r.otherPartiesList || []).map(p => (p.driverName || 'ไม่ทราบชื่อ') + ' (' + ([p.vehicleType, p.vehicleBrand, p.plate].filter(Boolean).join(' ') || '-') + (p.trailerPlate ? ' / หาง ' + p.trailerPlate : '') + ')' + (sel.phone && p.driverPhone ? ' โทร ' + p.driverPhone : '')).join('; ') } ] },
+      { name: 'ประกันภัย', fields: [
+        { k: 'ins', label: 'มีประกันภัย', w: 16, a: 'c', get: r => r.hasInsurance },
+        { k: 'insCo', label: 'บริษัทประกัน', w: 30, get: r => r.insuranceCompany },
+        { k: 'insTel', label: 'เบอร์โทรประกัน', w: 23, a: 'c', get: r => r.insurancePhone } ] },
+      { name: 'ความเสียหาย', fields: [
+        { k: 'total', label: 'ราคาประเมิน (บาท)', w: 23, t: 1, a: 'r', get: r => formatMoney(caseMoney(r).total), sum: r => caseMoney(r).total },
+        { k: 'items', label: 'รายการทรัพย์สิน' },
+        { k: 'itemPrice', label: 'ราคาแต่ละรายการ', needs: 'items' } ] },
+      { name: 'สถานะและการติดตาม', fields: [
+        { k: 'comp', label: 'การชดใช้', w: 24, t: 1, hd: 1, get: r => r.compensationStatus, tone: r => r.compensationStatus === 'ชดใช้แล้ว' ? 'ok' : 'bad' },
+        { k: 'repair', label: 'การจัดซ่อม', w: 25, t: 1, hd: 1, get: r => r.repairStatus, tone: r => r.repairStatus === 'จัดซ่อมแล้ว' ? 'ok' : 'bad' },
+        { k: 'report', label: 'เลขที่แจ้งความ', w: 32, get: r => r.policeReportNo },
+        { k: 'ref', label: 'หนังสือส่งแขวง', w: 34, get: r => r.referenceNo },
+        { k: 'sent', label: 'วันที่ส่งแขวง', w: 19, a: 'c', get: r => D(r.sentToDistrictDate) },
+        { k: 'closed', label: 'วันที่ยุติเรื่อง', w: 19, t: 1, a: 'c', get: r => D(r.closedDate) },
+        { k: 'by', label: 'ผู้บันทึก', w: 32, get: r => r.recordedBy },
+        { k: 'note', label: 'หมายเหตุ', w: 40, full: 1, get: r => r.note } ] }
+    ]
+  });
+}
 function openExportMenu(kind){
+  if (kind === 'pdf' && window.PrintPicker) { closeExportMenu(); openPrintPicker(); return; }
   if (!hasListFilters()) { runExport(kind, 'all'); return; }
   const menu = document.getElementById('exportMenu');
   const nFiltered = getListRecords('filtered').length;
