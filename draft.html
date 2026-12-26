@@ -208,17 +208,19 @@ function showForm(k){
       '<div class="f"><label>' + esc(s.start) + '</label><input type="date" id="fDate" value="' + (bd ? '' : today) + '"' + (bd ? '' : ' max="' + today + '"') + '></div>' +
       '<div class="f"><label>ทางหลวง (ทล.)</label><select id="hw"></select></div>' +
       (bd ? '<div class="f"><label>พิกัดแปลงที่ดิน</label><input id="fParcel" type="text" autocomplete="off" maxlength="100" placeholder="เช่น 12.6789, 101.2345"></div>'
-          : '<div class="f"><label>กิโลเมตร</label><input id="fKm" type="text" inputmode="tel" autocomplete="off" placeholder="เช่น 145+200"><div class="hint" id="kmHint"></div></div>') +
+          : '<div class="f"><label>กิโลเมตร</label><input id="fKm" type="text" inputmode="tel" autocomplete="off" placeholder="เช่น 145+200"><div class="hint" id="kmHint"></div></div>' +
+             '<div class="f"><label>ถึงกิโลเมตร (ถ้าเป็นช่วง)</label><input id="fKmEnd" type="text" inputmode="tel" autocomplete="off" placeholder="เช่น 146+100"></div>') +
       '<div class="f"><label>หมายเหตุ (ไม่บังคับ)</label><input id="fNote" type="text" maxlength="200" placeholder="เช่น รถบรรทุกชนเสาไฟ"></div>' +
       '<div class="due" id="due"></div><div class="err" id="err"></div>' +
       '<button class="main" id="go">บันทึกร่าง</button>' +
     '</div>';
   renderHw();
   $('fDate').addEventListener('input', updDue); updDue();
-  if ($('fKm')) $('fKm').addEventListener('input', function(){
-    var v = parseKm($('fKm').value), h = $('kmHint');
-    h.textContent = $('fKm').value.trim() === '' ? '' : (v === null ? 'พิมพ์เป็น กม.+เมตร เช่น 145+200' : 'กม.' + Math.floor(v / 1000) + '+' + ('00' + (v % 1000)).slice(-3));
-  });
+  if ($('fKm')) ['fKm', 'fKmEnd'].forEach(function(id){ $(id).addEventListener('input', function(){
+    var t = $('fKm').value.trim(), t2 = $('fKmEnd').value.trim(), v = parseKm(t), v2 = parseKm(t2);
+    var f = function(n){ return Math.floor(n / 1000) + '+' + ('00' + (n % 1000)).slice(-3); };
+    $('kmHint').textContent = t === '' ? '' : (v === null || (t2 && v2 === null) ? 'พิมพ์เป็น กม.+เมตร เช่น 145+200' : 'กม.' + f(v) + (t2 && v2 !== v ? ' - ' + f(v2) : ''));
+  }); });
   $('go').onclick = function(){ submit(false); };
 }
 function updDue(){
@@ -235,8 +237,11 @@ function submit(force){
   if (!selHw) { err.textContent = 'เลือกทางหลวง'; return; }
   if (bd) { if (!parcel) { err.textContent = 'กรอกพิกัดแปลงที่ดิน'; return; } }
   else if (km === null || $('fKm').value.trim() === '') { err.textContent = 'กรอกกิโลเมตร เช่น 145+200'; return; }
+  var endText = bd ? '' : $('fKmEnd').value.trim(), kmEnd = endText ? parseKm(endText) : null;
+  if (endText && kmEnd === null) { err.textContent = 'กรอกช่องถึงกิโลเมตร เช่น 146+100'; return; }
+  if (kmEnd !== null && kmEnd < km) { err.textContent = 'ถึงกิโลเมตร ต้องไม่น้อยกว่ากิโลเมตรเริ่มต้น'; return; }
   busy = true; $('go').disabled = true; $('go').textContent = 'กำลังบันทึก…';
-  api({ action: 'create', sys: sysKey, startDate: d, highway: selHw, km: km, parcel: parcel, note: $('fNote').value.trim(), force: !!force }).catch(function(e){
+  api({ action: 'create', sys: sysKey, startDate: d, highway: selHw, km: km, kmEnd: kmEnd, parcel: parcel, note: $('fNote').value.trim(), force: !!force }).catch(function(e){
     return { ok: false, error: e && e.message ? e.message : 'เชื่อมต่อไม่ได้ ตรวจสัญญาณแล้วกดอีกครั้ง' };
   }).then(function(res){
     busy = false; $('go').disabled = false; $('go').textContent = 'บันทึกร่าง';
