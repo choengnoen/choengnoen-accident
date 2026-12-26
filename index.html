@@ -1492,6 +1492,31 @@ tr.route-editable:hover td{background:var(--amber-glow)}
     <div class="card" id="fsec4">
       <div class="section-title"><span class="num">4</span> ผลการติดตาม</div>
       <div class="fgrp">
+      <div class="fgrp-t">เอกสาร</div>
+      <div class="grid g12">
+        <div class="field c4">
+          <label>เลขที่หนังสืออ้างอิง</label>
+          <div class="ref-field" id="refField"><span class="ref-prefix" id="refPrefix">สทล.14 ขท.ระยอง.</span><input type="text" id="f_referenceNo"></div>
+        </div>
+        <div class="field c4">
+          <label>เลขที่แจ้งความ</label>
+          <input type="text" id="f_policeReportNo" placeholder="เช่น 123/2569 สภ.ระยอง">
+        </div>
+        <div class="field c4">
+          <label>หมายเหตุ</label>
+          <input type="text" id="f_note">
+        </div>
+      </div>
+      <!-- แผน 14: ติดตามนำส่งเอกสารถึงแขวงภายใน 10 วัน (นับจากวันเกิดเหตุ) — ระบบแจ้งเตือน LINE อ่านสองช่องนี้ -->
+      <div class="send-a">
+        <div class="send-hero" id="sendHero"></div>
+        <div class="send-right">
+          <div><b>วันที่ส่งเอกสารไปแขวง</b><span class="sr-sub" id="sendSub"></span></div>
+          <input type="date" id="f_sentToDistrictDate" title="วันที่ส่งเอกสารถึงแขวง">
+        </div>
+      </div>
+      </div>
+      <div class="fgrp">
       <div class="fgrp-t">ความคืบหน้าเรื่อง</div>
       <div class="grid g12">
         <div class="field c4">
@@ -1513,31 +1538,6 @@ tr.route-editable:hover td{background:var(--amber-glow)}
         <div class="field c4">
           <label>ยุติเรื่อง (วันที่)</label>
           <input type="date" id="f_closedDate">
-        </div>
-      </div>
-      </div>
-      <div class="fgrp">
-      <div class="fgrp-t">เอกสาร</div>
-      <div class="grid g12">
-        <div class="field c4">
-          <label>เลขที่หนังสืออ้างอิง</label>
-          <div class="ref-field" id="refField"><span class="ref-prefix" id="refPrefix">ที่ สทล.14 ขท.ระยอง.1/</span><input type="text" id="f_referenceNo"></div>
-        </div>
-        <div class="field c4">
-          <label>เลขที่แจ้งความ</label>
-          <input type="text" id="f_policeReportNo" placeholder="เช่น 123/2569 สภ.ระยอง">
-        </div>
-        <div class="field c4">
-          <label>หมายเหตุ</label>
-          <input type="text" id="f_note">
-        </div>
-      </div>
-      <!-- แผน 14: ติดตามนำส่งเอกสารถึงแขวงภายใน 10 วัน (นับจากวันเกิดเหตุ) — ระบบแจ้งเตือน LINE อ่านสองช่องนี้ -->
-      <div class="send-a">
-        <div class="send-hero" id="sendHero"></div>
-        <div class="send-right">
-          <div><b>วันที่ส่งเอกสารไปแขวง</b><span class="sr-sub" id="sendSub"></span></div>
-          <input type="date" id="f_sentToDistrictDate" title="วันที่ส่งเอกสารถึงแขวง">
         </div>
       </div>
       </div>
@@ -4940,12 +4940,13 @@ function initInsurerCombo(){
     choose(Number(el.dataset.i));
   });
   document.addEventListener('click', (e) => { if (!e.target.closest('.combo')) close(); });
-}/* ===== เลขที่หนังสืออ้างอิง: ส่วนหน้าตายตัว "ที่ สทล.14 ขท.ระยอง.1/" ระบบใส่ให้ เจ้าหน้าที่พิมพ์เฉพาะส่วนที่เหลือ ===== */
-const REF_PREFIX = 'ที่ สทล.14 ขท.ระยอง.1/';
-const REF_PREFIX_RE = /^\s*ที่?\s*สทล\.?\s*14\s*ขท\.?\s*ระยอง\.?\s*1\s*\//;
+}/* ===== เลขที่หนังสืออ้างอิง: ส่วนหน้าตายตัว "สทล.14 ขท.ระยอง." ระบบใส่ให้ เจ้าหน้าที่พิมพ์เฉพาะส่วนที่เหลือ (เช่น 1/123) ===== */
+const REF_PREFIX = 'สทล.14 ขท.ระยอง.';
+// รับเลขเดิมที่มี "ที่" นำหน้าด้วย ; ต้องตามด้วยตัวเลข ไม่งั้นถือว่าไม่ตรงรูปแบบ
+const REF_PREFIX_RE = /^\s*(?:ที่?\s*)?สทล\.?\s*14\s*ขท\.?\s*ระยอง\.?\s*(?=[0-9๐-๙])/;
 let refFree = false;   // เลขเก่าที่ขึ้นต้นไม่ตรงรูปแบบนี้: แสดงทั้งข้อความในช่อง ไม่ตัดส่วนหน้า
 function refRestOf(text){ return String(text || '').replace(REF_PREFIX_RE, '').replace(/\s+/g, ''); }
-// จัดรูปแบบเลขที่หนังสือเต็ม: แก้ ที→ที่, ระยอง1→ระยอง.1, เว้นวรรคหลัง สทล.14, ตัดช่องว่าง/ขึ้นบรรทัดใหม่ในส่วนท้าย — ถ้าไม่ตรงรูปแบบให้คงเดิม
+// จัดรูปแบบเลขที่หนังสือเต็ม: ตัด "ที่" นำหน้า, ระยอง1→ระยอง.1, เว้นวรรคหลัง สทล.14, ตัดช่องว่าง/ขึ้นบรรทัดใหม่ในส่วนท้าย — ถ้าไม่ตรงรูปแบบให้คงเดิม
 function normalizeRefNo(text){
   const raw = String(text || '').trim();
   if (!raw) return '';
